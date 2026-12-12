@@ -1,381 +1,286 @@
-import React, { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
+import React, { useEffect, useRef } from 'react';
 
 interface HeroInteractiveEyeProps {
   label?: string;
 }
 
 /**
- * Lightweight procedural 3D human iris + optical gimbal lens widget for the Home Hero.
- * Rotates smoothly left/right/up/down following cursor movement across the viewport,
- * with natural autonomous glances when the cursor rests.
+ * Flat 2D Optical Eye & Gaze Reticle seamlessly merged into the dark Hero backdrop.
+ * Zero 3D shadow/bubble protrusion and zero below-eye coordinates—drives pure GPU SVG
+ * transforms via rAF to track pointer direction smoothly with gentle natural idle scans.
  */
 export const HeroInteractiveEye: React.FC<HeroInteractiveEyeProps> = ({
   label = 'Interactive Pupil Lock',
 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [angles, setAngles] = useState({ yaw: 0, pitch: 0 });
+  const irisGroupRef = useRef<SVGGElement | null>(null);
+  const ringGroupRef = useRef<SVGGElement | null>(null);
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const isSoftwareGl = (() => {
-      const probe = document.createElement('canvas').getContext('webgl2');
-      if (!probe) return true;
-      const ext = probe.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-      const gpu = String(probe.getParameter(param));
-      probe.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    })();
-
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
-    } catch {
-      return;
-    }
-
-    const size = Math.max(container.clientWidth, 260);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.setPixelRatio(
-      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2)
-    );
-    renderer.setSize(size, size);
-    container.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
-    camera.position.set(0, 0, 3.6);
-
-    // 3-Point studio lighting for realistic corneal & metallic catchlights
-    const hemi = new THREE.HemisphereLight(0xf8fbff, 0x7b98b8, 1.35);
-    scene.add(hemi);
-
-    const keyLight = new THREE.DirectionalLight(0xfff9f2, 2.2);
-    keyLight.position.set(2.4, 2.6, 3.4);
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x5bb0f0, 1.25);
-    rimLight.position.set(-2.6, -1.2, 1.8);
-    scene.add(rimLight);
-
-    // Procedural photorealistic high-resolution Eye Texture (sclera + limbus + fibrous blue-amber iris + pupil)
-    const texCanvas = document.createElement('canvas');
-    texCanvas.width = 1024;
-    texCanvas.height = 512;
-    const ctx = texCanvas.getContext('2d');
-    if (ctx) {
-      // Natural warm sclera base
-      const scGrad = ctx.createRadialGradient(512, 256, 70, 512, 256, 512);
-      scGrad.addColorStop(0, '#fbfbfd');
-      scGrad.addColorStop(0.55, '#f2f3f6');
-      scGrad.addColorStop(1, '#dce0e8');
-      ctx.fillStyle = scGrad;
-      ctx.fillRect(0, 0, 1024, 512);
-
-      // Subtle organic sclera micro-vessels around outer perimeter
-      let seed = 4242;
-      const rand = () => {
-        seed = (seed * 16807) % 2147483647;
-        return (seed - 1) / 2147483646;
-      };
-      for (let i = 0; i < 42; i++) {
-        const a = rand() * Math.PI * 2;
-        const r0 = 165 + rand() * 55;
-        const r1 = r0 + 50 + rand() * 90;
-        ctx.strokeStyle = `rgba(182, 92, 92, ${0.06 + rand() * 0.08})`;
-        ctx.lineWidth = 0.7 + rand() * 1.1;
-        ctx.beginPath();
-        ctx.moveTo(512 + Math.cos(a) * r0, 256 + Math.sin(a) * r0);
-        ctx.quadraticCurveTo(
-          512 + Math.cos(a + (rand() - 0.5) * 0.25) * ((r0 + r1) * 0.5),
-          256 + Math.sin(a + (rand() - 0.5) * 0.25) * ((r0 + r1) * 0.5),
-          512 + Math.cos(a + (rand() - 0.5) * 0.18) * r1,
-          256 + Math.sin(a + (rand() - 0.5) * 0.18) * r1
-        );
-        ctx.stroke();
-      }
-
-      const cx = 512;
-      const cy = 256;
-      const irisR = 132;
-
-      // Soft limbal dark blue-slate ring
-      const limbus = ctx.createRadialGradient(cx, cy, irisR - 18, cx, cy, irisR + 10);
-      limbus.addColorStop(0, 'rgba(13, 42, 71, 0)');
-      limbus.addColorStop(0.65, 'rgba(13, 42, 71, 0.86)');
-      limbus.addColorStop(1, 'rgba(240, 242, 246, 0)');
-      ctx.fillStyle = limbus;
-      ctx.beginPath();
-      ctx.arc(cx, cy, irisR + 10, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Rich cerulean / Wave Blue iris stroma gradient
-      const irisGrad = ctx.createRadialGradient(cx, cy, 34, cx, cy, irisR);
-      irisGrad.addColorStop(0, '#c89242'); // warm amber collarette
-      irisGrad.addColorStop(0.24, '#2d76b3');
-      irisGrad.addColorStop(0.65, '#195080');
-      irisGrad.addColorStop(1, '#0c233a');
-      ctx.fillStyle = irisGrad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, irisR, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 180 radial iris crypts & collagen fibers
-      for (let i = 0; i < 180; i++) {
-        const ang = (i / 180) * Math.PI * 2 + (rand() - 0.5) * 0.03;
-        const inner = 42 + rand() * 14;
-        const outer = irisR - 4 - rand() * 12;
-        ctx.strokeStyle =
-          rand() > 0.35
-            ? `rgba(146, 208, 255, ${0.12 + rand() * 0.22})`
-            : `rgba(11, 32, 54, ${0.18 + rand() * 0.25})`;
-        ctx.lineWidth = 0.8 + rand() * 1.4;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
-        ctx.lineTo(
-          cx + Math.cos(ang + (rand() - 0.5) * 0.05) * outer,
-          cy + Math.sin(ang + (rand() - 0.5) * 0.05) * outer
-        );
-        ctx.stroke();
-      }
-
-      // Deep matte pupil + subtle bright corneal window glint
-      ctx.fillStyle = '#03060b';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 46, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const eyeTex = new THREE.CanvasTexture(texCanvas);
-    eyeTex.colorSpace = THREE.SRGBColorSpace;
-    eyeTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-
-    // 3D Eyeball Assembly
-    const eyeGroup = new THREE.Group();
-    scene.add(eyeGroup);
-
-    const eyeSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.76, 48, 36),
-      new THREE.MeshStandardMaterial({
-        map: eyeTex,
-        roughness: 0.16,
-        metalness: 0.04,
-      })
-    );
-    // Align U=0.5 (iris center) straight toward +Z camera
-    eyeSphere.rotation.y = -Math.PI / 2;
-    eyeGroup.add(eyeSphere);
-
-    // Outer transparent glossy cornea shell for authentic wet specular highlight
-    const corneaShell = new THREE.Mesh(
-      new THREE.SphereGeometry(0.782, 42, 32),
-      new THREE.MeshPhysicalMaterial({
-        color: 0xffffff,
-        roughness: 0.04,
-        metalness: 0.05,
-        transparent: true,
-        opacity: 0.22,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
-        depthWrite: false,
-      })
-    );
-    eyeGroup.add(corneaShell);
-
-    // Outer Precision Wave Blue Anodized Optical Calibration Gimbal Rings
-    const outerRingMat = new THREE.MeshStandardMaterial({
-      color: 0x1d5b8c,
-      roughness: 0.3,
-      metalness: 0.78,
-    });
-    const outerGimbal = new THREE.Mesh(
-      new THREE.TorusGeometry(0.96, 0.022, 16, 64),
-      outerRingMat
-    );
-    scene.add(outerGimbal);
-
-    const innerScaleRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.87, 0.008, 12, 64),
-      new THREE.MeshStandardMaterial({
-        color: 0x5bb0f0,
-        roughness: 0.2,
-        metalness: 0.85,
-      })
-    );
-    scene.add(innerScaleRing);
-
-    // 12 Recessed 850nm IR Emitter Micro-Dots on the outer optical ring
-    const irGeo = new THREE.SphereGeometry(0.016, 12, 10);
-    const irMat = new THREE.MeshStandardMaterial({
-      color: 0x93c5fd,
-      emissive: new THREE.Color(0x38bdf8),
-      emissiveIntensity: 0.9,
-      roughness: 0.15,
-    });
-    const irInstanced = new THREE.InstancedMesh(irGeo, irMat, 12);
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      dummy.position.set(Math.cos(a) * 0.96, Math.sin(a) * 0.96, 0.028);
-      dummy.updateMatrix();
-      irInstanced.setMatrixAt(i, dummy.matrix);
-    }
-    irInstanced.computeBoundingSphere();
-    outerGimbal.add(irInstanced);
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const pointer = { x: 0, y: 0, active: false, lastMoveMs: 0 };
     const onPointerMove = (e: PointerEvent) => {
       const nx = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
-      const ny = -((e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1);
-      pointer.x = THREE.MathUtils.clamp(nx, -1, 1);
-      pointer.y = THREE.MathUtils.clamp(ny, -1, 1);
+      const ny = (e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1;
+      pointer.x = Math.max(-1, Math.min(1, nx));
+      pointer.y = Math.max(-1, Math.min(1, ny));
       pointer.active = true;
       pointer.lastMoveMs = performance.now();
     };
+
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
-    const resizeObserver = new ResizeObserver(() => {
-      if (!container) return;
-      const s = Math.max(container.clientWidth, 220);
-      renderer.setSize(s, s);
-    });
-    resizeObserver.observe(container);
-
-    const clock = new THREE.Clock();
-    let animTime = 0;
-    let disposed = false;
     let frameId = 0;
-    let curYaw = 0;
-    let curPitch = 0;
-    let lastUiSync = 0;
+    let curX = 0;
+    let curY = 0;
+    let lastMs = performance.now();
+    let elapsed = 0;
 
-    function tick() {
-      if (disposed) return;
-      const delta = Math.min(clock.getDelta(), 0.08);
-      animTime += delta;
+    const tick = (nowMs: number) => {
+      const dt = Math.min((nowMs - lastMs) * 0.001, 0.08);
+      lastMs = nowMs;
+      elapsed += dt;
 
-      const nowMs = performance.now();
       const cursorFresh = pointer.active && nowMs - pointer.lastMoveMs < 2600;
+      const targetX = prefersReduced
+        ? 0
+        : cursorFresh
+          ? pointer.x
+          : Math.sin(elapsed * 0.65) * 0.42 + Math.cos(elapsed * 1.45) * 0.1;
+      const targetY = prefersReduced
+        ? 0
+        : cursorFresh
+          ? pointer.y
+          : Math.cos(elapsed * 0.85) * 0.24;
 
-      const targetX = cursorFresh
-        ? pointer.x
-        : Math.sin(animTime * 0.72) * 0.55 + Math.cos(animTime * 1.9) * 0.14;
-      const targetY = cursorFresh
-        ? pointer.y
-        : Math.cos(animTime * 0.95) * 0.34;
+      const k = 1 - Math.exp(-8.5 * Math.max(dt, 0.016));
+      curX += (targetX - curX) * k;
+      curY += (targetY - curY) * k;
 
-      const targetYaw = targetX * 0.56; // Smooth left-right eye rotation
-      const targetPitch = -targetY * 0.36; // Smooth up-down pitch
+      const irisTx = curX * 22;
+      const irisTy = curY * 14;
+      const ringTx = curX * 8;
+      const ringTy = curY * 5;
 
-      curYaw = THREE.MathUtils.damp(curYaw, targetYaw, 9.5, delta);
-      curPitch = THREE.MathUtils.damp(curPitch, targetPitch, 9.5, delta);
-
-      eyeGroup.rotation.y = curYaw;
-      eyeGroup.rotation.x = curPitch;
-
-      // Subtle counter-gimbal tilt following eye tracking axis
-      outerGimbal.rotation.y = curYaw * 0.32;
-      outerGimbal.rotation.x = curPitch * 0.32;
-      innerScaleRing.rotation.y = curYaw * 0.52;
-      innerScaleRing.rotation.x = curPitch * 0.52;
-      innerScaleRing.rotation.z = animTime * 0.18;
-
-      if (animTime - lastUiSync > 0.14) {
-        lastUiSync = animTime;
-        setAngles({
-          yaw: Math.round(THREE.MathUtils.radToDeg(curYaw) * 10) / 10,
-          pitch: Math.round(THREE.MathUtils.radToDeg(-curPitch) * 10) / 10,
-        });
+      if (irisGroupRef.current) {
+        irisGroupRef.current.setAttribute(
+          'transform',
+          `translate(${irisTx.toFixed(2)} ${irisTy.toFixed(2)})`
+        );
+      }
+      if (ringGroupRef.current) {
+        ringGroupRef.current.setAttribute(
+          'transform',
+          `translate(${ringTx.toFixed(2)} ${ringTy.toFixed(2)})`
+        );
       }
 
-      renderer.render(scene, camera);
-      if (isSoftwareGl) {
-        frameId = window.setTimeout(tick, 90);
-      } else {
+      if (!prefersReduced) {
         frameId = requestAnimationFrame(tick);
       }
-    }
+    };
 
-    tick();
+    frameId = requestAnimationFrame(tick);
 
     return () => {
-      disposed = true;
       cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
-      resizeObserver.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
-      eyeTex.dispose();
-      scene.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const m = obj as THREE.Mesh;
-          m.geometry?.dispose();
-          if (Array.isArray(m.material)) m.material.forEach((x) => x.dispose());
-          else m.material?.dispose();
-        }
-      });
-      renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
     };
   }, []);
 
+  // Precomputed radial iris fibers for crisp flat architectural illustration
+  const fibers = Array.from({ length: 72 }, (_, i) => {
+    const a = (i / 72) * Math.PI * 2;
+    const r0 = 26 + (i % 3) * 3;
+    const r1 = 62 - (i % 4) * 4;
+    return {
+      x1: 160 + Math.cos(a) * r0,
+      y1: 160 + Math.sin(a) * r0,
+      x2: 160 + Math.cos(a + 0.02) * r1,
+      y2: 160 + Math.sin(a + 0.02) * r1,
+      opacity: i % 2 === 0 ? 0.42 : 0.2,
+    };
+  });
+
+  // 12 recessed 850nm IR emitter ticks around outer flat reticle
+  const irTicks = Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2;
+    return {
+      cx: 160 + Math.cos(a) * 114,
+      cy: 160 + Math.sin(a) * 114,
+    };
+  });
+
   return (
-    <div className="relative flex flex-col items-center">
-      <div className="relative w-[250px] h-[250px] sm:w-[320px] sm:h-[320px] lg:w-[360px] lg:h-[360px] rounded-full bg-white/65 border border-dawn-300/85 shadow-[0_24px_64px_-16px_rgba(29,91,140,0.22),inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center justify-center overflow-hidden">
-        {/* Precision SVG calibration hairlines behind 3D eye */}
-        <svg
-          viewBox="0 0 200 200"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-3 w-[calc(100%-1.5rem)] h-[calc(100%-1.5rem)] opacity-35"
-        >
+    <div
+      role="img"
+      aria-label={label}
+      className="relative w-[240px] h-[240px] sm:w-[300px] sm:h-[300px] lg:w-[340px] lg:h-[340px] flex items-center justify-center select-none pointer-events-none"
+    >
+      <svg
+        viewBox="0 0 320 320"
+        className="w-full h-full mix-blend-screen opacity-90"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="wavelo-flat-iris" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#081624" stopOpacity="0.95" />
+            <stop offset="28%" stopColor="#c58b38" stopOpacity="0.65" />
+            <stop offset="52%" stopColor="#2b71a8" stopOpacity="0.88" />
+            <stop offset="86%" stopColor="#16466d" stopOpacity="0.72" />
+            <stop offset="100%" stopColor="#071320" stopOpacity="0" />
+          </radialGradient>
+
+          <radialGradient id="wavelo-flat-sclera" cx="50%" cy="50%" r="50%">
+            <stop offset="50%" stopColor="#5bb0f0" stopOpacity="0.16" />
+            <stop offset="82%" stopColor="#1d5b8c" stopOpacity="0.1" />
+            <stop offset="100%" stopColor="#071320" stopOpacity="0" />
+          </radialGradient>
+
+          <clipPath id="wavelo-flat-eyelid-clip">
+            <path d="M 38 160 Q 160 66 282 160 Q 160 254 38 160 Z" />
+          </clipPath>
+        </defs>
+
+        {/* Soft seamless background integration aura (no solid card/shadow) */}
+        <circle cx="160" cy="160" r="144" fill="url(#wavelo-flat-sclera)" />
+
+        {/* Subtle flat calibration rings */}
+        <g ref={ringGroupRef} opacity="0.55">
           <circle
-            cx="100"
-            cy="100"
-            r="96"
+            cx="160"
+            cy="160"
+            r="134"
             fill="none"
-            stroke="#1D5B8C"
-            strokeWidth="0.75"
-            strokeDasharray="3 5"
+            stroke="#5bb0f0"
+            strokeOpacity="0.28"
+            strokeWidth="0.9"
+            strokeDasharray="4 6"
           />
-          <path
-            d="M100 4 V16 M100 184 V196 M4 100 H16 M184 100 H196"
-            stroke="#1D5B8C"
-            strokeWidth="1.2"
+          <circle
+            cx="160"
+            cy="160"
+            r="114"
+            fill="none"
+            stroke="#c8dae8"
+            strokeOpacity="0.24"
+            strokeWidth="0.8"
           />
-        </svg>
+          {irTicks.map((pt, idx) => (
+            <circle
+              key={idx}
+              cx={pt.cx}
+              cy={pt.cy}
+              r="2.1"
+              fill="#7dd3fc"
+              fillOpacity="0.55"
+            />
+          ))}
+        </g>
 
-        <div
-          ref={containerRef}
-          className="relative z-10 w-full h-full flex items-center justify-center"
+        {/* Crisp 2D Almond Eye Contour (Flat, Merged with Hero Background) */}
+        <path
+          d="M 38 160 Q 160 66 282 160 Q 160 254 38 160 Z"
+          fill="#0b1f33"
+          fillOpacity="0.32"
+          stroke="#93c5fd"
+          strokeOpacity="0.45"
+          strokeWidth="1.25"
         />
-      </div>
 
-      {/* Live gaze vector coordinate caption below 3D eyeball */}
-      <div className="mt-3 inline-flex items-center gap-3 px-3.5 py-1.5 rounded-lg border border-dawn-300 bg-white/90 text-[11px] font-medium text-dawn-800 shadow-xs tabular-nums">
-        <span className="text-wave-700 font-semibold">{label}</span>
-        <span aria-hidden="true" className="text-dawn-300">
-          ·
-        </span>
-        <span>
-          X {angles.yaw > 0 ? `+${angles.yaw}` : angles.yaw}°
-        </span>
-        <span aria-hidden="true" className="text-dawn-300">
-          /
-        </span>
-        <span>
-          Y {angles.pitch > 0 ? `+${angles.pitch}` : angles.pitch}°
-        </span>
-      </div>
+        {/* Moving 2D Iris & Pupil Assembly Clipped Smoothly Inside Eyelids */}
+        <g clipPath="url(#wavelo-flat-eyelid-clip)">
+          <g ref={irisGroupRef}>
+            {/* Flat anatomical iris circle */}
+            <circle cx="160" cy="160" r="66" fill="url(#wavelo-flat-iris)" />
+            <circle
+              cx="160"
+              cy="160"
+              r="65"
+              fill="none"
+              stroke="#6ec4ff"
+              strokeOpacity="0.52"
+              strokeWidth="1.1"
+            />
+
+            {/* Radial iris fibers */}
+            {fibers.map((f, idx) => (
+              <line
+                key={idx}
+                x1={f.x1}
+                y1={f.y1}
+                x2={f.x2}
+                y2={f.y2}
+                stroke="#93c5fd"
+                strokeOpacity={f.opacity}
+                strokeWidth="0.85"
+              />
+            ))}
+
+            {/* Flat dark pupil + clean 2D optical crosshair + corneal glint */}
+            <circle cx="160" cy="160" r="24" fill="#040b14" fillOpacity="0.96" />
+            <circle
+              cx="160"
+              cy="160"
+              r="24"
+              fill="none"
+              stroke="#7dd3fc"
+              strokeOpacity="0.6"
+              strokeWidth="0.9"
+            />
+            <circle cx="169" cy="151" r="4.2" fill="#ffffff" fillOpacity="0.82" />
+            <circle cx="151" cy="168" r="1.8" fill="#7dd3fc" fillOpacity="0.65" />
+
+            {/* Thin flat gaze crosshair centered on pupil */}
+            <line
+              x1="126"
+              y1="160"
+              x2="146"
+              y2="160"
+              stroke="#7dd3fc"
+              strokeOpacity="0.55"
+              strokeWidth="0.9"
+            />
+            <line
+              x1="174"
+              y1="160"
+              x2="194"
+              y2="160"
+              stroke="#7dd3fc"
+              strokeOpacity="0.55"
+              strokeWidth="0.9"
+            />
+            <line
+              x1="160"
+              y1="126"
+              x2="160"
+              y2="146"
+              stroke="#7dd3fc"
+              strokeOpacity="0.55"
+              strokeWidth="0.9"
+            />
+            <line
+              x1="160"
+              y1="174"
+              x2="160"
+              y2="194"
+              stroke="#7dd3fc"
+              strokeOpacity="0.55"
+              strokeWidth="0.9"
+            />
+          </g>
+        </g>
+
+        {/* Fine edge tick crosshairs */}
+        <path
+          d="M 160 12 V 28 M 160 292 V 308 M 12 160 H 28 M 292 160 H 308"
+          stroke="#7dd3fc"
+          strokeOpacity="0.38"
+          strokeWidth="1.2"
+        />
+      </svg>
     </div>
   );
 };

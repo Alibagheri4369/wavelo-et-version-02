@@ -13,16 +13,11 @@ import { SpotlightCard } from '../components/SpotlightCard';
 import { OpticalAsciiTiles } from '../components/OpticalAsciiTiles';
 import { EngineeringAccordion } from '../components/EngineeringAccordion';
 import { EyeTrackingLoader } from '../components/EyeTrackingLoader';
+import { HeroInteractiveEye } from '../components/HeroInteractiveEye';
 
 const EyeTrackerScene = lazy(() =>
   import('../components/EyeTrackerScene').then((m) => ({
     default: m.EyeTrackerScene,
-  }))
-);
-
-const HeroInteractiveEye = lazy(() =>
-  import('../components/HeroInteractiveEye').then((m) => ({
-    default: m.HeroInteractiveEye,
   }))
 );
 
@@ -81,44 +76,42 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div>
-      {/* Full-Viewport 100svh Clean White Minimalist Hero (Mobile & Desktop) */}
-      <section className="relative w-full min-h-[100svh] flex flex-col justify-end overflow-hidden bg-dawn-100">
+      {/* Full-Viewport 100svh Dark Atmospheric Hero (Consistent with About & Product Pages) */}
+      <section className="relative w-full min-h-[100svh] flex flex-col justify-end overflow-hidden bg-[#071320]">
         <img
           src={HOME_HERO_IMAGE}
           alt={copy.heroTitle}
           loading="eager"
-          decoding="async"
+          decoding="sync"
           fetchPriority="high"
           className="absolute inset-0 w-full h-full object-cover object-[74%_42%] sm:object-center select-none"
         />
 
-        {/* Top atmospheric slate veil strictly for transparent white-text header contrast at scroll=0 */}
+        {/* Calibrated dark atmospheric scrims matching About & Product heroes for crisp white typography */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-28 sm:h-32 bg-gradient-to-b from-[#081726]/78 via-[#081726]/32 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#06121e]/82 via-[#06121e]/38 to-[#06121e]/94"
         />
-
-        {/* Soft bright Dawn Ash reading veil on left/bottom preserving the serene white aesthetic */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#f6f7f9]/95 via-[#f6f7f9]/68 via-40% to-transparent sm:bg-gradient-to-r sm:from-[#f6f7f9]/94 sm:via-[#f6f7f9]/58 sm:via-48% sm:to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06121e]/92 via-[#06121e]/56 to-transparent"
         />
 
         <div className="relative z-10 mx-auto max-w-[1200px] w-full px-5 sm:px-8 pt-28 pb-10 sm:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-8">
             <div className="lg:col-span-7 max-w-xl space-y-5">
-              <p className="text-xs font-medium text-wave-800 tracking-wide">
+              <p className="text-xs font-medium text-wave-200 tracking-wide">
                 {copy.kicker}
               </p>
 
               <h1
-                className="font-display font-semibold tracking-tight text-dawn-900 headline-balance leading-[1.06]"
+                className="font-display font-semibold tracking-tight text-white headline-balance leading-[1.06]"
                 style={{ fontSize: 'clamp(2.1rem, 4.1vw, 3.6rem)' }}
               >
                 {copy.heroTitle}
               </h1>
 
-              <p className="text-sm sm:text-base lg:text-lg leading-relaxed text-dawn-700 max-w-lg">
+              <p className="text-sm sm:text-base lg:text-lg leading-relaxed text-white/85 max-w-lg">
                 {copy.heroBody}
               </p>
 
@@ -134,7 +127,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('about')}
-                  className="py-2 text-sm font-medium text-dawn-800 hover:text-wave-800 transition-colors duration-150 whitespace-nowrap shrink-0 underline underline-offset-4 decoration-dawn-400 hover:decoration-wave-700"
+                  className="py-2 text-sm font-medium text-white/90 hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0 underline underline-offset-4 decoration-white/40 hover:decoration-white"
                 >
                   {copy.heroSecondaryCta}
                 </button>
@@ -143,7 +136,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   type="button"
                   onClick={handleScrollToStage}
                   aria-label="Scroll to 3D viewport"
-                  className="ml-auto inline-flex items-center justify-center w-11 h-11 rounded-full border border-dawn-300 bg-white/85 text-dawn-900 shadow-xs hover:border-wave-700 hover:text-wave-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wave-700"
+                  className="ml-auto inline-flex items-center justify-center w-11 h-11 rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <ChevronDown className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -151,13 +144,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             <div className="lg:col-span-5 flex justify-center lg:justify-end">
-              <Suspense
-                fallback={
-                  <div className="w-[250px] h-[250px] sm:w-[320px] sm:h-[320px] lg:w-[360px] lg:h-[360px] rounded-full border border-dawn-300/80 bg-white/55 animate-pulse" />
-                }
-              >
-                <HeroInteractiveEye label={copy.heroEyeLabel} />
-              </Suspense>
+              <HeroInteractiveEye label={copy.heroEyeLabel} />
             </div>
           </div>
         </div>
@@ -166,32 +153,36 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Seamless Kinematic Specification Strip */}
       <KinematicMarquee items={copy.marqueeItems} />
 
+      {/* Full-Width / Full-Viewport Interactive 3D Workspace Scene */}
+      <section className="w-full">
+        <div ref={sceneAnchorRef} className="scroll-mt-16 w-full">
+          <Suspense
+            fallback={
+              <div className="relative w-full h-[calc(100svh-4rem)] min-h-[540px] bg-[#081523] overflow-hidden">
+                <EyeTrackingLoader
+                  variant="viewport"
+                  progress={32}
+                  title={loaderCopy.sceneTitle}
+                  subtitle={loaderCopy.sceneSubtitle}
+                />
+              </div>
+            }
+          >
+            <EyeTrackerScene
+              copy={scene3dCopy}
+              loaderCopy={{
+                title: loaderCopy.sceneTitle,
+                subtitle: loaderCopy.sceneSubtitle,
+              }}
+              requestedView={requestedView}
+            />
+          </Suspense>
+        </div>
+      </section>
+
       <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-        {/* Full-Width Commanding 3D Interactive Eye & Rail Viewport (Lazy-Loaded) */}
+        {/* 3-Pillar Mechanical & Spatial Spotlight Summary + Optical Field */}
         <section className="pt-12 pb-14 md:pt-16 md:pb-20">
-          <div ref={sceneAnchorRef} className="scroll-mt-20">
-            <Suspense
-              fallback={
-                <div className="relative w-full h-[460px] sm:h-[580px] lg:h-[660px] rounded-xl border border-dawn-300 bg-[#081523] overflow-hidden">
-                  <EyeTrackingLoader
-                    variant="viewport"
-                    progress={32}
-                    title={loaderCopy.sceneTitle}
-                    subtitle={loaderCopy.sceneSubtitle}
-                  />
-                </div>
-              }
-            >
-              <EyeTrackerScene
-                copy={scene3dCopy}
-                loaderCopy={{
-                  title: loaderCopy.sceneTitle,
-                  subtitle: loaderCopy.sceneSubtitle,
-                }}
-                requestedView={requestedView}
-              />
-            </Suspense>
-          </div>
 
           {/* 3-Pillar Mechanical & Spatial Spotlight Summary */}
           <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">

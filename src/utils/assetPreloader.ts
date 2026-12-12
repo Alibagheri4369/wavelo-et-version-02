@@ -67,24 +67,26 @@ export function preloadImageAsset(src: string): Promise<void> {
   return p;
 }
 
+let warmStarted = false;
+
 export function warmSiteAssetsInBackground(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || warmStarted) return;
+  warmStarted = true;
 
   // 1. Decode all critical hero + logo WebPs immediately
-  CRITICAL_ASSETS.forEach((src) => {
-    void preloadImageAsset(src);
-  });
+  const criticalTasks = CRITICAL_ASSETS.map((src) => preloadImageAsset(src));
 
-  // 2. Schedule secondary page/product/team WebPs during idle browser frames
-  const schedule =
-    window.requestIdleCallback ??
-    ((cb: () => void) => window.setTimeout(cb, 120));
-
-  schedule(() => {
-    SECONDARY_ASSETS.forEach((src, index) => {
-      window.setTimeout(() => {
-        void preloadImageAsset(src);
-      }, index * 25);
+  // 2. As soon as critical assets settle, decode secondary team/chapter/product WebPs
+  //    in parallel batches and warm the 3D operator GLB in HTTP cache.
+  void Promise.allSettled(criticalTasks).then(() => {
+    SECONDARY_ASSETS.forEach((src) => {
+      void preloadImageAsset(src);
     });
+
+    if (typeof fetch === 'function') {
+      void fetch('/models/operator.glb', { cache: 'force-cache' }).catch(() => {
+        // Silent background warmup ignore
+      });
+    }
   });
 }

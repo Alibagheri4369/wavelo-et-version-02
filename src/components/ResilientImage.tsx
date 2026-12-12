@@ -20,7 +20,8 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
 }) => {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [hasError, setHasError] = useState(false);
-  const [loaded, setLoaded] = useState(() => decodedImageCache.has(src));
+  const isAlreadyCached = decodedImageCache.has(src);
+  const [loaded, setLoaded] = useState(isAlreadyCached);
 
   useEffect(() => {
     setHasError(false);
@@ -82,7 +83,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
         src={src}
         alt={alt}
         loading="eager"
-        decoding="async"
+        decoding={priority || isAlreadyCached ? 'sync' : 'async'}
         fetchPriority={priority ? 'high' : 'auto'}
         referrerPolicy="no-referrer"
         onLoad={() => {
@@ -90,9 +91,9 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
           setLoaded(true);
         }}
         onError={() => setHasError(true)}
-        className={`transition-opacity duration-150 ease-out ${
-          loaded ? 'opacity-100' : 'opacity-0'
-        } ${className}`}
+        className={`${
+          isAlreadyCached ? 'opacity-100' : 'transition-opacity duration-200 ease-out'
+        } ${loaded ? 'opacity-100' : 'opacity-0'} ${className}`}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ResilientImage } from './ResilientImage';
 
@@ -47,6 +47,35 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
 }) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const [pointer, setPointer] = useState({ x: 50, y: 38, inside: false });
+  const hoverTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current !== null) {
+        window.clearTimeout(hoverTimerRef.current);
+      }
+    };
+  }, []);
+
+  const cancelHoverIntent = () => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
+
+  const handlePanelHoverIntent = (idx: number) => {
+    cancelHoverIntent();
+    hoverTimerRef.current = window.setTimeout(() => {
+      setActiveIdx(idx);
+      hoverTimerRef.current = null;
+    }, 115);
+  };
+
+  const handlePanelSelect = (idx: number) => {
+    cancelHoverIntent();
+    setActiveIdx(idx);
+  };
 
   const isNl = language === 'nl';
   const disciplines = isNl ? DISCIPLINES_NL : DISCIPLINES_EN;
@@ -54,10 +83,12 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
   const activeDiscipline = disciplines[activeIdx] ?? disciplines[0];
 
   const handlePrev = () => {
+    cancelHoverIntent();
     setActiveIdx((i) => (i > 0 ? i - 1 : members.length - 1));
   };
 
   const handleNext = () => {
+    cancelHoverIntent();
     setActiveIdx((i) => (i < members.length - 1 ? i + 1 : 0));
   };
 
@@ -121,6 +152,7 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
         {/* DESKTOP (lg+): Expanding Architectural Vertical Curtain Stage */}
         <div
           onKeyDown={handleStageKeyDown}
+          onMouseLeave={cancelHoverIntent}
           className="hidden lg:flex h-[500px] xl:h-[530px] rounded-2xl overflow-hidden border border-dawn-300 bg-[#071320] divide-x divide-white/15 shadow-sm"
         >
           {members.map((member, idx) => {
@@ -134,9 +166,10 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
                 tabIndex={0}
                 aria-expanded={isExpanded}
                 aria-label={`${member.name} — ${member.role}`}
-                onClick={() => setActiveIdx(idx)}
-                onMouseEnter={() => setActiveIdx(idx)}
-                onFocus={() => setActiveIdx(idx)}
+                onClick={() => handlePanelSelect(idx)}
+                onMouseEnter={() => handlePanelHoverIntent(idx)}
+                onMouseLeave={cancelHoverIntent}
+                onFocus={() => handlePanelSelect(idx)}
                 onPointerMove={(e) => {
                   if (!isExpanded) return;
                   const r = e.currentTarget.getBoundingClientRect();
@@ -155,10 +188,10 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
                 onPointerLeave={() => {
                   if (isExpanded) setPointer((p) => ({ ...p, inside: false }));
                 }}
-                className={`group relative overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-300 transition-[flex-grow] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                className={`group relative overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-300 transition-[flex-grow] duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[flex-grow] ${
                   isExpanded
                     ? 'flex-[3.4]'
-                    : 'flex-[0.78] hover:flex-[0.96]'
+                    : 'flex-[0.78] hover:flex-[0.94]'
                 }`}
               >
                 {/* Full-Bleed Architectural Portrait */}
@@ -167,17 +200,18 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
                   alt={`${member.name} — ${member.role}`}
                   aspectClassName="h-full w-full"
                   fallbackTitle={member.name}
-                  className={`w-full h-full object-cover object-[50%_14%] transition-all duration-700 ease-out ${
+                  priority
+                  className={`w-full h-full object-cover object-[50%_14%] transform-gpu will-change-transform transition-[transform,filter] duration-[1250ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     isExpanded
                       ? 'scale-100 brightness-100'
-                      : 'scale-[1.06] brightness-[0.62] grayscale-[20%] group-hover:brightness-[0.82] group-hover:grayscale-0'
+                      : 'scale-[1.045] brightness-[0.65] grayscale-[18%] group-hover:scale-[1.02] group-hover:brightness-[0.84] group-hover:grayscale-0'
                   }`}
                 />
 
                 {/* Calibrated Contrast Atmospheric Scrim */}
                 <div
                   aria-hidden="true"
-                  className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+                  className={`pointer-events-none absolute inset-0 transition-opacity duration-[700ms] ease-out ${
                     isExpanded
                       ? 'bg-gradient-to-t from-[#06121e]/95 via-[#06121e]/42 to-[#06121e]/15 opacity-100'
                       : 'bg-gradient-to-t from-[#06121e]/92 via-[#06121e]/38 to-[#06121e]/55 opacity-100'
@@ -189,7 +223,7 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
                   <>
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+                      className="pointer-events-none absolute inset-0 transition-opacity duration-500"
                       style={{
                         opacity: pointer.inside ? 0.95 : 0.25,
                         background: `radial-gradient(380px circle at ${pointer.x}% ${pointer.y}%, rgba(91, 176, 240, 0.16), transparent 65%)`,
@@ -198,7 +232,7 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
                     {pointer.inside && (
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute w-10 h-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-300/45 flex items-center justify-center transition-[left,top] duration-75 ease-out"
+                        className="pointer-events-none absolute w-10 h-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-sky-300/45 flex items-center justify-center transition-[left,top] duration-150 ease-out"
                         style={{
                           left: `${pointer.x}%`,
                           top: `${pointer.y}%`,
@@ -213,7 +247,7 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
                 {/* Top Corner Index & Expand Cue */}
                 <div className="absolute inset-x-0 top-0 p-5 flex items-center justify-between text-xs font-semibold tabular-nums">
                   <span
-                    className={`transition-colors duration-300 ${
+                    className={`transition-colors duration-500 ${
                       isExpanded ? 'text-sky-300' : 'text-white/75 group-hover:text-white'
                     }`}
                   >
@@ -222,7 +256,7 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
 
                   {!isExpanded && (
                     <ArrowUpRight
-                      className="w-4 h-4 text-white/50 opacity-0 -translate-x-1 translate-y-1 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all duration-300"
+                      className="w-4 h-4 text-white/50 opacity-0 -translate-x-1 translate-y-1 group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 transition-all duration-500"
                       aria-hidden="true"
                     />
                   )}
@@ -231,7 +265,7 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
                 {/* Collapsed Vertical Nameplate */}
                 <div
                   aria-hidden={isExpanded}
-                  className={`pointer-events-none absolute inset-x-0 bottom-6 flex justify-center transition-opacity duration-300 ${
+                  className={`pointer-events-none absolute inset-x-0 bottom-6 flex justify-center transition-opacity duration-500 ease-out ${
                     isExpanded ? 'opacity-0' : 'opacity-100'
                   }`}
                 >
@@ -242,7 +276,7 @@ export const TeamScrollGallery: React.FC<TeamScrollGalleryProps> = ({
 
                 {/* Expanded Specialist Dossier Typography */}
                 <div
-                  className={`absolute inset-x-0 bottom-0 p-7 xl:p-8 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  className={`absolute inset-x-0 bottom-0 p-7 xl:p-8 transform-gpu transition-[opacity,transform] duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     isExpanded
                       ? 'opacity-100 translate-y-0 pointer-events-auto'
                       : 'opacity-0 translate-y-4 pointer-events-none'
